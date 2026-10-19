@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field ,EmailStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from auth import password_hash ,create_token ,decode_token
+from auth import CurrentUser, create_token, password_hash
 from db import get_db
 from models import ProjectRow, TaskRow ,UserRow
 
@@ -167,3 +168,6 @@ def login(body: LoginIn, db: DbSession) -> TokenOut:
         raise HTTPException(status_code=401, detail="wrong email or password")
     return TokenOut(access_token=create_token(user.id))
 
+@app.get("/auth/me")
+def me(user: CurrentUser) -> UserRead:
+    return UserRead.model_validate(user)
