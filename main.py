@@ -38,7 +38,7 @@ def hello() -> dict[str, str]:
 @app.post("/tasks", status_code=201)
 def create_task(body: TaskCreate, db: DbSession,  user: CurrentUser,) -> Task:
     if body.project_id is not None:
-        find_project(db, body.project_id)
+        find_project(db, body.project_id, user)
     row = TaskRow(**body.model_dump(), owner_id=user.id)
     db.add(row)
     db.commit()
@@ -96,16 +96,18 @@ class Project(ProjectCreate):
     id: int
 
 
-def find_project(db: Session, project_id: int) -> ProjectRow:
+def find_project(db: Session, project_id: int, user: UserRow) -> ProjectRow:
     row = db.get(ProjectRow, project_id)
-    if row is None:
+    if row is None or row.owner_id != user.id:
         raise HTTPException(status_code=404, detail="project not found")
     return row
 
 
 @app.post("/projects", status_code=201)
-def create_project(body: ProjectCreate, db: DbSession) -> Project:
-    row = ProjectRow(**body.model_dump())
+def create_project(
+    body: ProjectCreate, db: DbSession, user: CurrentUser
+) -> Project:
+    row = ProjectRow(**body.model_dump(), owner_id=user.id)
     db.add(row)
     db.commit()
     db.refresh(row)
@@ -113,16 +115,18 @@ def create_project(body: ProjectCreate, db: DbSession) -> Project:
 
 
 @app.get("/projects")
-def list_projects(db: DbSession) -> list[Project]:
-    rows = db.scalars(select(ProjectRow).order_by(ProjectRow.id))
+def list_projects(db: DbSession, user: CurrentUser) -> list[Project]:
+    stmt = select(ProjectRow).where(ProjectRow.owner_id == user.id)
+    rows = db.scalars(stmt.order_by(ProjectRow.id))
     return [Project.model_validate(row) for row in rows]
 
 
 @app.get("/projects/{project_id}/tasks")
-def list_project_tasks(project_id: int, db: DbSession) -> list[Task]:
-    project = find_project(db, project_id)
+def list_project_tasks(
+    project_id: int, db: DbSession, user: CurrentUser
+) -> list[Task]:
+    project = find_project(db, project_id, user)
     return [Task.model_validate(row) for row in project.tasks]
-
 
 
 
