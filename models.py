@@ -1,4 +1,4 @@
-from sqlalchemy import ForeignKey, String,ForeignKeyConstraint
+from sqlalchemy import ForeignKey, ForeignKeyConstraint, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db import Base
@@ -18,6 +18,7 @@ class TaskRow(Base):
         ForeignKey("users.id", name="fk_tasks_owner"), index=True
     )
 
+
 class ProjectRow(Base):
     __tablename__ = "projects"
 
@@ -26,7 +27,11 @@ class ProjectRow(Base):
     tasks: Mapped[list["TaskRow"]] = relationship(back_populates="project")
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     owner: Mapped["UserRow"] = relationship()
-    __table_args__ = (ForeignKeyConstraint(["owner_id"], ["users.id"], name="fk_projects_owner"),)
+    __table_args__ = (
+        ForeignKeyConstraint(["owner_id"], ["users.id"], name="fk_projects_owner"),
+    )
+
+
 class UserRow(Base):
     __tablename__ = "users"
 

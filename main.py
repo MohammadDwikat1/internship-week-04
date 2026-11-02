@@ -1,13 +1,13 @@
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field ,EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from auth import password_hash ,create_token ,decode_token
+
 from auth import CurrentUser, create_token, password_hash
 from db import get_db
-from models import ProjectRow, TaskRow ,UserRow
+from models import ProjectRow, TaskRow, UserRow
 
 DbSession = Annotated[Session, Depends(get_db)]
 
@@ -36,7 +36,11 @@ def hello() -> dict[str, str]:
 
 
 @app.post("/tasks", status_code=201)
-def create_task(body: TaskCreate, db: DbSession,  user: CurrentUser,) -> Task:
+def create_task(
+    body: TaskCreate,
+    db: DbSession,
+    user: CurrentUser,
+) -> Task:
     if body.project_id is not None:
         find_project(db, body.project_id, user)
     row = TaskRow(**body.model_dump(), owner_id=user.id)
@@ -66,12 +70,14 @@ def find_task(db: Session, task_id: int, user: UserRow) -> TaskRow:
 
 
 @app.get("/tasks/{task_id}")
-def get_task(task_id: int,user: CurrentUser, db: DbSession) -> Task:
+def get_task(task_id: int, user: CurrentUser, db: DbSession) -> Task:
     return Task.model_validate(find_task(db, task_id, user))
 
 
 @app.patch("/tasks/{task_id}")
-def update_task(task_id: int,user: CurrentUser, body: TaskUpdate, db: DbSession) -> Task:
+def update_task(
+    task_id: int, user: CurrentUser, body: TaskUpdate, db: DbSession
+) -> Task:
     row = find_task(db, task_id, user)
     for name, value in body.model_dump(exclude_unset=True).items():
         setattr(row, name, value)
@@ -81,7 +87,7 @@ def update_task(task_id: int,user: CurrentUser, body: TaskUpdate, db: DbSession)
 
 
 @app.delete("/tasks/{task_id}", status_code=204)
-def delete_task(task_id: int, user: CurrentUser,db: DbSession) -> None:
+def delete_task(task_id: int, user: CurrentUser, db: DbSession) -> None:
     db.delete(find_task(db, task_id, user))
     db.commit()
 
@@ -104,9 +110,7 @@ def find_project(db: Session, project_id: int, user: UserRow) -> ProjectRow:
 
 
 @app.post("/projects", status_code=201)
-def create_project(
-    body: ProjectCreate, db: DbSession, user: CurrentUser
-) -> Project:
+def create_project(body: ProjectCreate, db: DbSession, user: CurrentUser) -> Project:
     row = ProjectRow(**body.model_dump(), owner_id=user.id)
     db.add(row)
     db.commit()
@@ -122,14 +126,9 @@ def list_projects(db: DbSession, user: CurrentUser) -> list[Project]:
 
 
 @app.get("/projects/{project_id}/tasks")
-def list_project_tasks(
-    project_id: int, db: DbSession, user: CurrentUser
-) -> list[Task]:
+def list_project_tasks(project_id: int, db: DbSession, user: CurrentUser) -> list[Task]:
     project = find_project(db, project_id, user)
     return [Task.model_validate(row) for row in project.tasks]
-
-
-
 
 
 class UserCreate(BaseModel):
@@ -171,6 +170,7 @@ def login(body: LoginIn, db: DbSession) -> TokenOut:
     if user is None or not password_hash.verify(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="wrong email or password")
     return TokenOut(access_token=create_token(user.id))
+
 
 @app.get("/auth/me")
 def me(user: CurrentUser) -> UserRead:
