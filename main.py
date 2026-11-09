@@ -1,3 +1,4 @@
+from fastapi.middleware.cors import CORSMiddleware
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -12,7 +13,13 @@ from models import ProjectRow, TaskRow, UserRow
 DbSession = Annotated[Session, Depends(get_db)]
 
 app = FastAPI(title="Tasks API")
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 class TaskCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
